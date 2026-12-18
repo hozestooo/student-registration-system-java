@@ -669,7 +669,7 @@ public class register extends javax.swing.JFrame {
         String password1 = new String(input_password.getPassword());
         String password2 = new String(confirm_password.getPassword());
 
-        if (password1.equals(password2)) {
+        if (StudentRegistrationLogic.passwordsMatch(password1, password2)) {
             try {
                 Class.forName("com.mysql.cj.jdbc.Driver");
                 Connection con = DriverManager.getConnection(url, username, password_db);
@@ -677,7 +677,6 @@ public class register extends javax.swing.JFrame {
                 //when password and confirm password is the same, this takes the text input from the following
                 String id_db = userId.getText();
                 String password_db = new String(input_password.getPassword());
-                int access_type = 1;
                 String last_name_db = last_name.getText();
                 String first_name_db = first_name.getText();
                 String middle_name_db = middle_name.getText();
@@ -692,32 +691,15 @@ public class register extends javax.swing.JFrame {
 
                 String year_db = year.getSelectedItem().toString();
                 String semester_db = semester.getSelectedItem().toString();
-                String course = "BSCpE";
-                String dept_db = "CET";
-                int enrolling_status = 0; //0 for pending, 1 for enrolled
                 String plm_email_db = plm_email.getText();
                 String personal_email_db = personal_email.getText();
                 String contact_number_db = contact_number.getText();
 
-                java.sql.Statement s = con.createStatement();
-                
-                //this then records the acquired texts into a mysql command that records it into the database
-                s.executeUpdate("insert into student_registration values('" + id_db
-                        + "','" + password_db
-                        + "'," + access_type
-                        + ",'" + last_name_db
-                        + "','" + first_name_db
-                        + "','" + middle_name_db
-                        + "','" + sex_db
-                        + "','" + course
-                        + "', '" + dept_db
-                        + "'," + enrolling_status
-                        + ",'" + plm_email_db
-                        + "','" + personal_email_db
-                        + "','" + contact_number_db
-                        + "','" + date_db
-                        + "','" + year_db
-                        + "','" + semester_db + "',null,null);");
+                StudentRegistrationLogic.register(con,
+                        new StudentRegistrationLogic.Registration(id_db, password_db,
+                                last_name_db, first_name_db, middle_name_db, sex_db,
+                                plm_email_db, personal_email_db, contact_number_db,
+                                date_db, year_db, semester_db));
 //enroll year and enroll sem is null since user is new and is yet to enroll
           
 //after user has registered, it shows this message to inform user that registration is confirmed and successful

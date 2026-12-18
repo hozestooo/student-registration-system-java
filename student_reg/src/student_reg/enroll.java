@@ -2,9 +2,6 @@ package student_reg;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import javax.swing.JOptionPane;
@@ -43,10 +40,6 @@ public class enroll extends javax.swing.JFrame {
 
     void showPreviewInfo() {
 
-        //I used an array because I didn't use integers to represent years
-        //this allows the system and database to be more easily understood instead of just using numbers to represent years
-        String arr_year[] = {"Year 1", "Year 2", "Year 3", "Year 4"};
-
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
             Connection con = DriverManager.getConnection(url, username, password_db);
@@ -56,53 +49,23 @@ public class enroll extends javax.swing.JFrame {
             System.out.println(loggedIn.getText());
             System.out.println(loggedIn1.getText());
 
-            pst = con.prepareStatement("SELECT * FROM student_registration WHERE id=?");
-            pst.setString(1, pid);
-            rs = pst.executeQuery();
-
-            String enroll_year_db = "--";
-            String enroll_sem_db = "--";
-                   
-            if (rs.next() == true) {
+            StudentRegistrationLogic.Profile profile =
+                    StudentRegistrationLogic.readProfile(con, pid);
+            if (profile != null) {
                 //this takes out the current year and current sem of student
                 //this will be used to evaluate what the enroll_year and enroll_sem of student
-                current_year.setText(rs.getString(15));
-                current_sem.setText(rs.getString(16));
+                String currentYear = profile.year();
+                String currentSemester = profile.semester();
+                current_year.setText(currentYear);
+                current_sem.setText(currentSemester);
 
-                
-                //i used an if-else because there are factors that can't be decided by the usual switch case
-                if (rs.getString(16).equals("Summer (For Year 3 only)")) {
-                    //for example, not all years have a summer year, so system needs to know what to do in that situation
-                    enroll_year_db = "Year 4";
-                    enroll_sem_db = "1st Semester";
-                } else if (rs.getString(16).equals("2nd Semester") && (rs.getString(15).equals("Year 3") == false) && (rs.getString(15).equals("Year 4") == false)) {
-                    //this tells user if it's not year 3, then there are only two semesters
-                    for (int j = 0; j < arr_year.length; j++) {
-                        if (arr_year[j].equals(rs.getString(15))) {
-                            enroll_year_db = arr_year[j + 1];
-                            enroll_sem_db = "1st Semester";
-                        }
-                    }
-                } else if (rs.getString(15).equals("Year 4") && rs.getString(16).equals("2nd Semester")) {
-//this is applied if user is currently a Year 4 - 2nd Semester, meaning user is a graduate and shouldn't enroll
-                    enroll_year_db = "Graduated";
-                    enroll_sem_db = "N/A";
-
-                } else if (rs.getString(15).equals("Year 3") && rs.getString(16).equals("2nd Semester")) {
-                    //this tells the user that after unlike the other years, after Year 3 2nd Semester, there is a summmer year
-                    enroll_year_db = "Year 3";
-                    enroll_sem_db = "Summer (For Year 3 only)";
-
-                } else {
-                    //this is when user is from 1st semester, then user will only have a change in enroll_sem and no change in enroll_year
-                    enroll_year_db = rs.getString(15);
-                    enroll_sem_db = "2nd Semester";
-                }
-
-                enroll_year.setText(enroll_year_db);
-                enroll_sem.setText(enroll_sem_db);
+                StudentRegistrationLogic.Term term =
+                        StudentRegistrationLogic.nextTerm(currentYear, currentSemester);
+                enroll_year.setText(term.year());
+                enroll_sem.setText(term.semester());
                 //provides custom title based from enroll_year and enroll_sem
-                table_title.setText("BELOW ARE YOUR SUBJECTS FOR " + enroll_year_db + " - " + enroll_sem_db);
+                table_title.setText("BELOW ARE YOUR SUBJECTS FOR " + term.year()
+                        + " - " + term.semester());
             } else {
                 JOptionPane.showMessageDialog(this, "No record found!");
             }
@@ -365,31 +328,19 @@ public class enroll extends javax.swing.JFrame {
     private static final String url = "jdbc:mysql://localhost:3306/mysql";
 
     Connection con;
-    PreparedStatement pst;
-    ResultSet rs;
-
     void showTable() {
         //this displayst the subjects based from the enroll year and enroll sem of user
         //this will display null or empty if user is not yet enrolled
-        String arr_year[] = {"Year ", "Year 2", "Year 3", "Year 4"};
-
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
             Connection con = DriverManager.getConnection(url, username, password_db);
 
-            Statement stm = con.createStatement();
-
-            String sql = "select * from bscpe_syllabus where year = '" + enroll_year.getText() + "' AND semester ='" + enroll_sem.getText() + "';";
-
-            ResultSet rs = stm.executeQuery(sql);
-            while (rs.next()) {
-                String subject_code = rs.getString(4);
-                String subject_title = rs.getString(5);
-                String units = rs.getString(6);
-                String precoreq = rs.getString(7);
-
+            for (StudentRegistrationLogic.Subject subject
+                    : StudentRegistrationLogic.previewSubjects(con,
+                            enroll_year.getText(), enroll_sem.getText())) {
                 DefaultTableModel tb1Model = (DefaultTableModel) subject_table.getModel();
-                tb1Model.addRow(new Object[]{subject_code, subject_title, units, precoreq});
+                tb1Model.addRow(new Object[]{subject.code(), subject.title(),
+                    subject.units(), subject.prerequisite()});
             }
             con.close();
         } catch (Exception e) {
@@ -410,8 +361,8 @@ public class enroll extends javax.swing.JFrame {
             String last_edit = date.getText();//it also updates your date of last_edit
 
             //upon enrolling, this records your enroll_year and enroll_sem into your database values
-            java.sql.Statement s = con.createStatement();
-            s.executeUpdate("UPDATE student_registration set enroll_year='" + enroll_year_db + "',enroll_sem='" + enroll_sem_db + "',last_edit='" + last_edit + "',enrolling_status=" + 1 + " WHERE id='" + ref_id + "'");
+            StudentRegistrationLogic.attemptEnrollment(con, ref_id,
+                    new StudentRegistrationLogic.Term(enroll_year_db, enroll_sem_db), last_edit);
         } catch (Exception e) {
             System.out.println("Error in connecting to database");
         }

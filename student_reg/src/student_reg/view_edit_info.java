@@ -2,7 +2,6 @@ package student_reg;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
-import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.text.SimpleDateFormat;
@@ -563,8 +562,8 @@ public class view_edit_info extends javax.swing.JFrame {
             String contact_number_db = contact_number.getText();
             String last_edit = date.getText();
 
-            java.sql.Statement s = con.createStatement();
-            s.executeUpdate("UPDATE student_registration set personal_email='" + personal_email_db + "',mobile_number='" + contact_number_db + "',last_edit='"+last_edit+"' WHERE id='" + ref_id + "'");
+            StudentRegistrationLogic.updateContact(con, ref_id, personal_email_db,
+                    contact_number_db, last_edit);
         } catch (Exception e) {
             System.out.println("Error in connecting to database");
         }
@@ -584,8 +583,6 @@ public class view_edit_info extends javax.swing.JFrame {
     private static final String url = "jdbc:mysql://localhost:3306/mysql";
 
     Connection con;
-    PreparedStatement pst;
-    ResultSet rs;
 //===========END=====================================
 
     int showAllInfo() {
@@ -600,33 +597,27 @@ public class view_edit_info extends javax.swing.JFrame {
 
             String pid = user_id.getText();
 //similar to login, this takes the text in user_id and uses it as reference to who the user is and that users information in database
-            pst = con.prepareStatement("SELECT * FROM student_registration WHERE id=?");
-            pst.setString(1, pid);
-            rs = pst.executeQuery();
-
-            if (rs.next() == true) {
+            StudentRegistrationLogic.Profile profile =
+                    StudentRegistrationLogic.readProfile(con, pid);
+            if (profile != null) {
                 //if user_id exists in datatabase, it takes out thte following values 
-                last_name.setText(rs.getString(4));
-                first_name.setText(rs.getString(5));
-                middle_name.setText(rs.getString(6));
-                password.setText(rs.getString(2));
-                plm_email.setText(rs.getString(11));
-                personal_email.setText(rs.getString(12));
-                contact_number.setText(rs.getString(13));
-                sex.setText(rs.getString(7));
-                current_year.setText(rs.getString(15));
-                current_semester.setText(rs.getString(16));
-                enroll_year.setText(rs.getString(17));
-                enroll_sem.setText(rs.getString(18));
-
-                if (rs.getInt(10) == 0) {
-                    status.setText("Not Enrolled");
-                } else if (rs.getInt(10) == 1) {
-                    status.setText("Enrolled");
-                } 
-
-                course.setText(rs.getString(8));
-                access_type = rs.getInt(3);
+                last_name.setText(profile.lastName());
+                first_name.setText(profile.firstName());
+                middle_name.setText(profile.middleName());
+                password.setText(profile.password());
+                plm_email.setText(profile.plmEmail());
+                personal_email.setText(profile.personalEmail());
+                contact_number.setText(profile.mobileNumber());
+                sex.setText(profile.sex());
+                current_year.setText(profile.year());
+                current_semester.setText(profile.semester());
+                enroll_year.setText(profile.enrollYear());
+                enroll_sem.setText(profile.enrollSemester());
+                if (profile.status() != null) {
+                    status.setText(profile.status());
+                }
+                course.setText(profile.course());
+                access_type = profile.accessType();
 
             } else {
                 JOptionPane.showMessageDialog(this, "No record found!");
@@ -646,31 +637,24 @@ public class view_edit_info extends javax.swing.JFrame {
             Class.forName("com.mysql.cj.jdbc.Driver");
             Connection con = DriverManager.getConnection(url, username, password_db);
 
-            Statement stm = con.createStatement();
-
             //essentially, this takes out the enroll_year and enroll_sem of user and uses it as reference 
             //to what the subjects of the user are
             //this includes subject code, tsubject title, units, and precorequisites
-            String sql = "select * from bscpe_syllabus where year = '" + enroll_year.getText() + "' AND semester ='" + enroll_sem.getText() + "';";
-
-            ResultSet rs = stm.executeQuery(sql);
-            while (rs.next()) {
+            for (StudentRegistrationLogic.Subject subject
+                    : StudentRegistrationLogic.previewSubjects(con,
+                            enroll_year.getText(), enroll_sem.getText())) {
                 //if enroll_year and enroll_sem exists in bscpe_database, it takes out the following information
                 //subject code
                 //subject title
                 //subject units
                 //precoreq
        
-                String subject_code = rs.getString(4);
-                String subject_title = rs.getString(5);
-                String units = rs.getString(6);
-                String precoreq = rs.getString(7);
-
                 //the taken out values will be inputted into the table row by row till the subjects that
                 //satisfy the condition enroll_year and enroll_sem is displayed
                 //from tests, this shows a complete information of subjects from year 1 to year 4
                 DefaultTableModel tb1Model = (DefaultTableModel) subject_table.getModel();
-                tb1Model.addRow(new Object[]{subject_code, subject_title, units, precoreq});
+                tb1Model.addRow(new Object[]{subject.code(), subject.title(),
+                    subject.units(), subject.prerequisite()});
             }
 
             con.close();
