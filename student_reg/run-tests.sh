@@ -52,13 +52,16 @@ javac --release 17 -encoding UTF-8 -cp "$APP_CLASSES" -d "$LOGIC_CLASSES" \
     test/student_reg/StudentRegistrationHarness.java
 javac --release 17 -encoding UTF-8 \
     -cp "$JUNIT_JAR:$H2_JAR:$APP_CLASSES:$LOGIC_CLASSES" \
-    -d "$TEST_CLASSES" test/student_reg/FunctionalAcceptanceTests.java
+    -d "$TEST_CLASSES" \
+    test/student_reg/FunctionalAcceptanceTests.java \
+    test/student_reg/ExtendedScenarioTests.java
 
 set +e
 java "-javaagent:$JACOCO_AGENT=destfile=$BUILD_DIR/jacoco.exec,append=false" \
     -jar "$JUNIT_JAR" execute \
     --class-path "$H2_JAR:$APP_CLASSES:$LOGIC_CLASSES:$TEST_CLASSES" \
     --select-class student_reg.FunctionalAcceptanceTests \
+    --select-class student_reg.ExtendedScenarioTests \
     --reports-dir "$BUILD_DIR/junit-reports" \
     --details tree
 TEST_EXIT=$?

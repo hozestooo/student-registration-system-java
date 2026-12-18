@@ -43,6 +43,49 @@ FAILURE_CONTEXT = {
         "WF-03 / DEF-01 + duplicate-enrollment guard",
         "SQL injection was accepted and repeat enrollment was not blocked",
     ),
+    "facultyRoleIsRejected": (
+        "TC-29 / DEF-05",
+        "the login query found a faculty account and does not reject its role",
+    ),
+    "blankMandatoryRegistrationFieldsAreRejected": (
+        "TC-08 / DEF-06",
+        "registration inserted a record with blank mandatory fields",
+    ),
+    "malformedRegistrationEmailIsRejected": (
+        "TC-11 / DEF-07",
+        "registration accepted a malformed email address",
+    ),
+    "apostropheInNameIsStored": (
+        "TC-13 / DEF-10",
+        "unescaped apostrophe in the name breaks the registration INSERT",
+    ),
+    "yearOneSummerCombinationIsRejected": (
+        "TC-13 / DEF-10",
+        "registration accepted the invalid Year 1 / Summer combination",
+    ),
+    "invalidContactUpdateIsRejected": (
+        "TC-18 / DEF-07",
+        "profile update accepted malformed email and contact values",
+    ),
+    "repeatEnrollmentIsRejected": (
+        "TC-23 / DEF-09",
+        "the second enrollment update was accepted",
+    ),
+    "missingStudentEnrollmentIsNotSuccessful": (
+        "TC-58 / DEF-02 false-success behavior",
+        "zero updated rows still produced a success-shaped enrollment result",
+    ),
+}
+
+NEW_FAILURE_DEFECTS = {
+    "facultyRoleIsRejected": ("TC-29", "DEF-05"),
+    "blankMandatoryRegistrationFieldsAreRejected": ("TC-08", "DEF-06"),
+    "malformedRegistrationEmailIsRejected": ("TC-11", "DEF-07"),
+    "apostropheInNameIsStored": ("TC-13", "DEF-10"),
+    "yearOneSummerCombinationIsRejected": ("TC-13", "DEF-10"),
+    "invalidContactUpdateIsRejected": ("TC-18", "DEF-07"),
+    "repeatEnrollmentIsRejected": ("TC-23", "DEF-09"),
+    "missingStudentEnrollmentIsNotSuccessful": ("TC-58", "DEF-02*"),
 }
 
 
@@ -73,6 +116,7 @@ def main():
 
     report = ET.parse(coverage_xml).getroot()
     overall = counter_map(report)
+    shared_logic = {}
     app_filtered = {}
     app_filtered_classes = []
 
@@ -80,6 +124,8 @@ def main():
         for class_node in package.findall("class"):
             class_name = class_node.attrib.get("name", "")
             is_faculty = class_name.endswith("/faculty_tab")
+            if class_name == "student_reg/StudentRegistrationLogic":
+                shared_logic = counter_map(class_node)
             methods = class_node.findall("method")
             included_method_counts = {}
             for method in methods:
@@ -110,6 +156,25 @@ def main():
                 if failure:
                     print(f"- {failure}")
 
+        new_failures = []
+        for suite in suites:
+            for testcase in suite.findall("testcase"):
+                if testcase.attrib.get("classname") != "student_reg.ExtendedScenarioTests":
+                    continue
+                test_name = testcase.attrib.get("name", "unknown").split("(")[0]
+                defect = NEW_FAILURE_DEFECTS.get(test_name)
+                if defect is not None and (testcase.find("failure") is not None
+                                           or testcase.find("error") is not None):
+                    new_failures.append((defect[0], defect[1], test_name))
+        if new_failures:
+            print("\nNew failing tests by defect")
+            print("| Test case | Defect | Test |")
+            print("|---|---|---|")
+            for case, defect, test_name in new_failures:
+                print(f"| {case} | {defect} | {test_name} |")
+            print("* DEF-02 is used here for the related success-shaped result when "
+                  "enrollment updates zero rows; no separate defect ID was supplied.")
+
     def show(label, counts, classes=None):
         instruction = counts.get("INSTRUCTION", (0, 0))
         branch = counts.get("BRANCH", (0, 0))
@@ -129,6 +194,7 @@ def main():
     show("Production application (all classes)", overall)
     show("Production excluding initComponents and faculty_tab", app_filtered,
          (filtered_class_covered, filtered_class_missed))
+    show("StudentRegistrationLogic", shared_logic)
     print(f"\nHTML report: coverage-report/index.html")
     print("Caveat: the suite exercises shared production JDBC/progression logic; "
           "Swing frame creation, modal dialogs, and UI navigation are not covered.")
