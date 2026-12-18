@@ -215,15 +215,12 @@ public class logIn_frame extends javax.swing.JFrame {
             String id = user.getText();
             String password_db = new String(password.getPassword());
 
-            Statement stm = con.createStatement();
+            StudentRegistrationLogic.LoginResult login =
+                    StudentRegistrationLogic.authenticate(con, id, password_db);
 
-            String sql = "select * from student_registration where id='" + id + "' and password='" + password_db + "'";
-            //takes out all column from student_registration database where id and password is found
-            ResultSet rs = stm.executeQuery(sql);
-
-            if (rs.next()) {
+            if (login.recordFound()) {
                 JOptionPane.showMessageDialog(this, "Successful login. Welcome " + id);
-                switch (rs.getInt(3)) {
+                switch (login.accessType()) {
                     case 1:
                         //this transfers text input in user textfield into student_menu frame
                         student_tab student_menu = new student_tab(user.getText());
